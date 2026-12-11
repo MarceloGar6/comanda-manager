@@ -700,7 +700,7 @@ function EditOrderModal({
 
 function Orders() {
   const [orders, S] = useState<Order[]>([]);
-  const [orderFilter, setOrderFilter] = useState('todos');
+  const [orderFilter, setOrderFilter] = useState('ativos');
   const [paymentFilter, setPaymentFilter] = useState('todos');
   const [dateScope, setDateScope] = useState<'dia' | 'todos'>('dia');
   const [selectedDate, setSelectedDate] = useState<string>(todayInputValue());
