@@ -7,7 +7,7 @@ function Titulo($mensagem) {
 }
 
 try {
-    Titulo "ESPETINHO MANAGER - CONFIGURACAO SUPABASE"
+    Titulo "COMANDA MANAGER - CONFIGURACAO SUPABASE"
 
     # Verificar dependencias
     Titulo "Verificando dependencias"
