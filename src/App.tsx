@@ -1133,7 +1133,7 @@ function Products() {
               load();
             }}
           >
-            {p.disponivel ? 'Pausar' : 'Ativar'}
+            {p.disponivel ? 'indisponibilizar' : 'disponibilizar'}
           </button>
 
           <button
