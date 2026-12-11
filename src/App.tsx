@@ -18,6 +18,14 @@ import { supabase, configured } from './lib/supabase';
 import { brl, date } from './lib/utils';
 import type { Product, Category, Order, Profile } from './types';
 
+function todayInputValue() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function Login() {
   const [email, E] = useState('');
   const [password, P] = useState('');
@@ -272,9 +280,6 @@ function labelStatus(s: string) {
   );
 }
 
-/* ============================================================
-   MODAL DE EDIÇÃO DE PEDIDO EXISTENTE
-   ============================================================ */
 function EditOrderModal({
   orderId,
   onClose,
@@ -683,6 +688,8 @@ function Orders() {
   const [orders, S] = useState<Order[]>([]);
   const [orderFilter, setOrderFilter] = useState('todos');
   const [paymentFilter, setPaymentFilter] = useState('todos');
+  const [dateScope, setDateScope] = useState<'dia' | 'todos'>('dia');
+  const [selectedDate, setSelectedDate] = useState<string>(todayInputValue());
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
 
   function statusPagamento(o: any) {
@@ -699,6 +706,13 @@ function Orders() {
       .select('*, pagamentos(valor,status)')
       .order('criado_em', { ascending: false })
       .limit(100);
+
+    if (dateScope === 'dia' && selectedDate) {
+      const [y, m, d] = selectedDate.split('-').map(Number);
+      const startOfDay = new Date(y, m - 1, d, 0, 0, 0, 0).toISOString();
+      const endOfDay = new Date(y, m - 1, d, 23, 59, 59, 999).toISOString();
+      q = q.gte('criado_em', startOfDay).lte('criado_em', endOfDay);
+    }
 
     if (orderFilter !== 'ativos' && orderFilter !== 'todos') {
       q = q.eq('status', orderFilter);
@@ -741,7 +755,7 @@ function Orders() {
 
   useEffect(() => {
     load();
-  }, [orderFilter, paymentFilter]);
+  }, [orderFilter, paymentFilter, dateScope, selectedDate]);
 
   useEffect(() => {
     const ch = supabase
@@ -756,7 +770,7 @@ function Orders() {
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [orderFilter, paymentFilter]);
+  }, [orderFilter, paymentFilter, dateScope, selectedDate]);
 
   async function advance(o: Order) {
     const next: any = {
@@ -790,6 +804,8 @@ function Orders() {
     if (error) alert(error.message);
     load();
   }
+
+  const isToday = dateScope === 'dia' && selectedDate === todayInputValue();
 
   return (
     <div className="page">
@@ -825,20 +841,72 @@ function Orders() {
           ))}
         </div>
 
-        <select
-          className="payment-select"
-          value={paymentFilter}
-          onChange={e => setPaymentFilter(e.target.value)}
-          aria-label="Filtrar por pagamento"
-        >
-          <option value="todos">Pagamento: Todos</option>
-          <option value="pagos">Pagamento: Pagos</option>
-          <option value="pendentes">Pagamento: Pendentes</option>
-        </select>
+        <div className="filters-controls">
+          <input
+            type="date"
+            className="payment-select"
+            value={dateScope === 'dia' ? selectedDate : ''}
+            onChange={e => {
+              if (e.target.value) {
+                setSelectedDate(e.target.value);
+                setDateScope('dia');
+              } else {
+                setDateScope('todos');
+              }
+            }}
+            aria-label="Filtrar por data"
+          />
+
+          <button
+            type="button"
+            className={dateScope === 'todos' ? 'chosen pill-btn' : 'secondary pill-btn'}
+            onClick={() =>
+              setDateScope(prev => {
+                if (prev === 'todos') {
+                  setSelectedDate(todayInputValue());
+                  return 'dia';
+                }
+                return 'todos';
+              })
+            }
+          >
+            {dateScope === 'todos' ? 'Todos os dias' : 'Ver todos'}
+          </button>
+
+          {!isToday && dateScope === 'dia' && (
+            <button
+              type="button"
+              className="secondary pill-btn"
+              onClick={() => {
+                setSelectedDate(todayInputValue());
+                setDateScope('dia');
+              }}
+            >
+              Hoje
+            </button>
+          )}
+
+          <select
+            className="payment-select"
+            value={paymentFilter}
+            onChange={e => setPaymentFilter(e.target.value)}
+            aria-label="Filtrar por pagamento"
+          >
+            <option value="todos">Pagamento: Todos</option>
+            <option value="pagos">Pagamento: Pagos</option>
+            <option value="pendentes">Pagamento: Pendentes</option>
+          </select>
+        </div>
       </div>
 
       <section className="panel">
-        <h2>Pedidos ({orders.length})</h2>
+        <h2>
+          {dateScope === 'todos'
+            ? `Todos os pedidos (${orders.length})`
+            : isToday
+            ? `Pedidos de hoje (${orders.length})`
+            : `Pedidos de ${selectedDate.split('-').reverse().join('/')} (${orders.length})`}
+        </h2>
 
         {orders.length ? (
           orders.map(o => (

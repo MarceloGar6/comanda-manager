@@ -1,3 +1,4 @@
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 * {
@@ -28,7 +29,6 @@ a {
   color: inherit;
 }
 
-/* Cabeçalho */
 header {
   height: 62px;
   background: #171717;
@@ -67,7 +67,6 @@ header {
   border: 0;
 }
 
-/* Navegação inferior */
 .bottom {
   position: fixed;
   bottom: 0;
@@ -96,7 +95,6 @@ header {
   color: #ea580c;
 }
 
-/* Estrutura principal */
 main {
   max-width: 1050px;
   margin: auto;
@@ -169,7 +167,6 @@ main {
   font-size: 21px;
 }
 
-/* Botões */
 .primary,
 .secondary,
 .danger {
@@ -206,7 +203,6 @@ main {
   padding: 13px;
 }
 
-/* Linhas e ações */
 .row {
   display: flex;
   justify-content: space-between;
@@ -244,7 +240,6 @@ main {
   flex-wrap: wrap;
 }
 
-/* Badges de status */
 .pill {
   font-size: 10px;
   font-weight: 700;
@@ -291,7 +286,6 @@ main {
   color: #92400e;
 }
 
-/* Cards de pedido */
 .order {
   border: 1px solid #eeeae7;
   border-radius: 11px;
@@ -338,12 +332,10 @@ main {
   gap: 10px;
 }
 
-/* Barra compacta de filtros (Pedidos) e abas de categoria */
 .filters-toolbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .filters-strip,
@@ -362,7 +354,8 @@ main {
 }
 
 .filters-strip button,
-.category-tabs button {
+.category-tabs button,
+.pill-btn {
   border: 1px solid #e7e5e4;
   background: white;
   color: #44403c;
@@ -375,10 +368,18 @@ main {
 }
 
 .filters-strip button.chosen,
-.category-tabs button.chosen {
+.category-tabs button.chosen,
+.pill-btn.chosen {
   background: #292524;
   border-color: #292524;
   color: white;
+}
+
+.filters-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .payment-select {
@@ -389,7 +390,7 @@ main {
   font-size: 11px;
   font-weight: 600;
   color: #292524;
-  flex-shrink: 0;
+  width: auto;
 }
 
 .empty {
@@ -399,7 +400,6 @@ main {
   font-size: 13px;
 }
 
-/* Formulários */
 .formgrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -450,7 +450,6 @@ textarea {
   flex: 1;
 }
 
-/* Cardápio e categorias */
 .categories-menu {
   display: flex;
   flex-direction: column;
@@ -520,7 +519,6 @@ textarea {
   place-items: center;
 }
 
-/* Resumo do carrinho */
 .cart-summary {
   margin: 20px 0;
   padding: 16px;
@@ -633,7 +631,6 @@ textarea {
   color: #ea580c;
 }
 
-/* Modal de edição de pedido */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -652,7 +649,6 @@ textarea {
   margin: 0;
 }
 
-/* Login */
 .login {
   min-height: 100vh;
   display: grid;
@@ -686,7 +682,6 @@ textarea {
   font-size: 12px;
 }
 
-/* Responsividade Mobile */
 @media (max-width: 700px) {
   main {
     padding: 16px 12px 100px;
@@ -730,13 +725,8 @@ textarea {
     font-size: initial;
   }
 
-  .filters-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .payment-select {
-    width: 100%;
+  .filters-controls .payment-select {
+    flex: 1 1 auto;
   }
 
   section .row {
