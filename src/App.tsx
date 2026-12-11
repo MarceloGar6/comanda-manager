@@ -12,7 +12,8 @@ import {
   Minus,
   Users,
   Pencil,
-  X
+  X,
+  ChevronRight
 } from 'lucide-react';
 import { supabase, configured } from './lib/supabase';
 import { brl, date } from './lib/utils';
@@ -131,6 +132,17 @@ function AppShell({
         ))}
       </nav>
     </>
+  );
+}
+
+function ScrollableStrip({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="scroll-hint-wrap">
+      <div className="filters-strip">{children}</div>
+      <span className="scroll-hint-fade" aria-hidden="true">
+        <ChevronRight size={14} />
+      </span>
+    </div>
   );
 }
 
@@ -514,33 +526,35 @@ function EditOrderModal({
               />
             </label>
 
-            <div className="category-tabs" style={{ marginTop: 14 }}>
-              <button
-                type="button"
-                className={selectedCat === 'todas' ? 'chosen' : ''}
-                onClick={() => setSelectedCat('todas')}
-              >
-                Todas ({products.length})
-              </button>
-              {groupedProducts.map(cat => (
+            <div style={{ marginTop: 14 }}>
+              <ScrollableStrip>
                 <button
                   type="button"
-                  key={cat.id}
-                  className={selectedCat === cat.id ? 'chosen' : ''}
-                  onClick={() => setSelectedCat(cat.id)}
+                  className={selectedCat === 'todas' ? 'chosen' : ''}
+                  onClick={() => setSelectedCat('todas')}
                 >
-                  {cat.nome} ({cat.products.length})
+                  Todas ({products.length})
                 </button>
-              ))}
-              {uncategorized.length > 0 && (
-                <button
-                  type="button"
-                  className={selectedCat === 'sem_categoria' ? 'chosen' : ''}
-                  onClick={() => setSelectedCat('sem_categoria')}
-                >
-                  Sem categoria ({uncategorized.length})
-                </button>
-              )}
+                {groupedProducts.map(cat => (
+                  <button
+                    type="button"
+                    key={cat.id}
+                    className={selectedCat === cat.id ? 'chosen' : ''}
+                    onClick={() => setSelectedCat(cat.id)}
+                  >
+                    {cat.nome} ({cat.products.length})
+                  </button>
+                ))}
+                {uncategorized.length > 0 && (
+                  <button
+                    type="button"
+                    className={selectedCat === 'sem_categoria' ? 'chosen' : ''}
+                    onClick={() => setSelectedCat('sem_categoria')}
+                  >
+                    Sem categoria ({uncategorized.length})
+                  </button>
+                )}
+              </ScrollableStrip>
             </div>
 
             <div className="categories-menu" style={{ marginTop: 12 }}>
@@ -686,7 +700,7 @@ function EditOrderModal({
 
 function Orders() {
   const [orders, S] = useState<Order[]>([]);
-  const [orderFilter, setOrderFilter] = useState('ativos');
+  const [orderFilter, setOrderFilter] = useState('todos');
   const [paymentFilter, setPaymentFilter] = useState('todos');
   const [dateScope, setDateScope] = useState<'dia' | 'todos'>('dia');
   const [selectedDate, setSelectedDate] = useState<string>(todayInputValue());
@@ -821,7 +835,7 @@ function Orders() {
       </div>
 
       <div className="filters-toolbar">
-        <div className="filters-strip">
+        <ScrollableStrip>
           {[
             ['todos', 'Todos'],
             ['ativos', 'Em andamento'],
@@ -839,7 +853,7 @@ function Orders() {
               {l}
             </button>
           ))}
-        </div>
+        </ScrollableStrip>
 
         <div className="filters-controls">
           <input
@@ -1225,33 +1239,35 @@ function Products() {
 
         {items.length ? (
           <>
-            <div className="category-tabs" style={{ marginBottom: 14 }}>
-              <button
-                type="button"
-                className={selectedCat === 'todas' ? 'chosen' : ''}
-                onClick={() => setSelectedCat('todas')}
-              >
-                Todas ({items.length})
-              </button>
-              {grouped.map(g => (
+            <div style={{ marginBottom: 14 }}>
+              <ScrollableStrip>
                 <button
                   type="button"
-                  key={g.category.id}
-                  className={selectedCat === g.category.id ? 'chosen' : ''}
-                  onClick={() => setSelectedCat(g.category.id)}
+                  className={selectedCat === 'todas' ? 'chosen' : ''}
+                  onClick={() => setSelectedCat('todas')}
                 >
-                  {g.category.nome} ({g.products.length})
+                  Todas ({items.length})
                 </button>
-              ))}
-              {uncategorized.length > 0 && (
-                <button
-                  type="button"
-                  className={selectedCat === 'sem_categoria' ? 'chosen' : ''}
-                  onClick={() => setSelectedCat('sem_categoria')}
-                >
-                  Sem categoria ({uncategorized.length})
-                </button>
-              )}
+                {grouped.map(g => (
+                  <button
+                    type="button"
+                    key={g.category.id}
+                    className={selectedCat === g.category.id ? 'chosen' : ''}
+                    onClick={() => setSelectedCat(g.category.id)}
+                  >
+                    {g.category.nome} ({g.products.length})
+                  </button>
+                ))}
+                {uncategorized.length > 0 && (
+                  <button
+                    type="button"
+                    className={selectedCat === 'sem_categoria' ? 'chosen' : ''}
+                    onClick={() => setSelectedCat('sem_categoria')}
+                  >
+                    Sem categoria ({uncategorized.length})
+                  </button>
+                )}
+              </ScrollableStrip>
             </div>
 
             {visibleGroups.map(g => (
@@ -1579,33 +1595,35 @@ function NewOrder() {
       <section className="panel">
         <h2>Cardápio</h2>
 
-        <div className="category-tabs" style={{ marginBottom: 14 }}>
-          <button
-            type="button"
-            className={selectedCat === 'todas' ? 'chosen' : ''}
-            onClick={() => setSelectedCat('todas')}
-          >
-            Todas ({products.length})
-          </button>
-          {groupedProducts.map(category => (
+        <div style={{ marginBottom: 14 }}>
+          <ScrollableStrip>
             <button
               type="button"
-              key={category.id}
-              className={selectedCat === category.id ? 'chosen' : ''}
-              onClick={() => setSelectedCat(category.id)}
+              className={selectedCat === 'todas' ? 'chosen' : ''}
+              onClick={() => setSelectedCat('todas')}
             >
-              {category.nome} ({category.products.length})
+              Todas ({products.length})
             </button>
-          ))}
-          {uncategorized.length > 0 && (
-            <button
-              type="button"
-              className={selectedCat === 'sem_categoria' ? 'chosen' : ''}
-              onClick={() => setSelectedCat('sem_categoria')}
-            >
-              Sem categoria ({uncategorized.length})
-            </button>
-          )}
+            {groupedProducts.map(category => (
+              <button
+                type="button"
+                key={category.id}
+                className={selectedCat === category.id ? 'chosen' : ''}
+                onClick={() => setSelectedCat(category.id)}
+              >
+                {category.nome} ({category.products.length})
+              </button>
+            ))}
+            {uncategorized.length > 0 && (
+              <button
+                type="button"
+                className={selectedCat === 'sem_categoria' ? 'chosen' : ''}
+                onClick={() => setSelectedCat('sem_categoria')}
+              >
+                Sem categoria ({uncategorized.length})
+              </button>
+            )}
+          </ScrollableStrip>
         </div>
 
         <div className="categories-menu">

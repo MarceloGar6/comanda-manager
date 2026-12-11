@@ -338,23 +338,47 @@ main {
   gap: 8px;
 }
 
-.filters-strip,
-.category-tabs {
+/* Indicador visual de que dá para arrastar para o lado */
+.scroll-hint-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.filters-strip {
   display: flex;
   align-items: center;
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 2px;
+  padding: 1px 28px 2px 0;
+  width: 100%;
 }
 
-.filters-strip::-webkit-scrollbar,
-.category-tabs::-webkit-scrollbar {
+.filters-strip::-webkit-scrollbar {
   display: none;
 }
 
+.scroll-hint-fade {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(245, 245, 244, 0) 0%, rgba(245, 245, 244, 0.92) 55%, #f5f5f4 100%);
+  color: #78716c;
+}
+
+.panel .scroll-hint-fade {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.94) 55%, #ffffff 100%);
+}
+
 .filters-strip button,
-.category-tabs button,
 .pill-btn {
   border: 1px solid #e7e5e4;
   background: white;
@@ -368,7 +392,6 @@ main {
 }
 
 .filters-strip button.chosen,
-.category-tabs button.chosen,
 .pill-btn.chosen {
   background: #292524;
   border-color: #292524;
