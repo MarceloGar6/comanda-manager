@@ -1373,13 +1373,19 @@ function Products() {
 
               if (!confirmed) return;
 
-              const { error } = await supabase
+              const { data, error } = await supabase
                 .from('produtos')
                 .delete()
-                .eq('id', p.id);
+                .eq('id', p.id)
+                .select('id');
 
               if (error) {
                 alert('Não foi possível excluir o produto: ' + error.message);
+                return;
+              }
+
+              if (!data || data.length === 0) {
+                alert('Nenhum produto foi excluído. Verifique as permissões de exclusão (RLS) no Supabase.');
                 return;
               }
 

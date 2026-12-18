@@ -162,6 +162,11 @@ create policy cat_admin_update on public.categorias for update to authenticated 
 create policy prod_read on public.produtos for select to authenticated using((ativo and public.usuario_ativo()) or public.eh_administrador());
 create policy prod_admin_insert on public.produtos for insert to authenticated with check(public.eh_administrador());
 create policy prod_admin_update on public.produtos for update to authenticated using(public.eh_administrador()) with check(public.eh_administrador());
+CREATE POLICY prod_admin_delete
+ON public.produtos
+FOR DELETE
+TO authenticated
+USING (eh_administrador());
 create policy pedido_read on public.pedidos for select to authenticated using(public.usuario_ativo());
 create policy item_read on public.itens_pedido for select to authenticated using(public.usuario_ativo());
 create policy forma_read on public.formas_pagamento for select to authenticated using(ativo or public.eh_administrador());
