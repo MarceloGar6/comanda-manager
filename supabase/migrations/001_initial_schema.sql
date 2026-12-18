@@ -1,4 +1,3 @@
-```sql
 create extension if not exists pgcrypto;
 
 create table public.perfis(
@@ -1046,4 +1045,3 @@ exception
   when undefined_object then null;
 end;
 $$;
-```
