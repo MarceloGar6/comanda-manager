@@ -174,3 +174,353 @@ grant insert,update on public.categorias,public.produtos,public.formas_pagamento
 grant update on public.perfis to authenticated;
 
 do $$ begin alter publication supabase_realtime add table public.pedidos; exception when others then null; end $$;
+
+-- ============================================================
+-- COMANDA MANAGER - PEDIDOS POR QR CODE
+-- Adição ao schema existente. Não cria outro schema PostgreSQL.
+-- ============================================================
+
+create table if not exists public.mesas (
+  id uuid primary key default gen_random_uuid(),
+  numero text not null unique,
+  token_publico uuid not null unique default gen_random_uuid(),
+  ativa boolean not null default true,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  constraint mesas_numero_nao_vazio check (length(trim(numero)) > 0)
+);
+
+create table if not exists public.solicitacoes_pedido (
+  id uuid primary key default gen_random_uuid(),
+  mesa_id uuid not null references public.mesas(id),
+  token_acompanhamento uuid not null unique default gen_random_uuid(),
+  nome_cliente text,
+  status text not null default 'aguardando_confirmacao'
+    check (status in ('aguardando_confirmacao','confirmado','recusado')),
+  subtotal numeric(10,2) not null default 0 check (subtotal >= 0),
+  total numeric(10,2) not null default 0 check (total >= 0),
+  observacao text,
+  pedido_id uuid references public.pedidos(id) on delete set null,
+  decidido_por uuid references public.perfis(id),
+  motivo_recusa text,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  decidido_em timestamptz
+);
+
+create table if not exists public.itens_solicitacao_pedido (
+  id uuid primary key default gen_random_uuid(),
+  solicitacao_id uuid not null references public.solicitacoes_pedido(id) on delete cascade,
+  produto_id uuid references public.produtos(id) on delete set null,
+  nome_produto text not null,
+  quantidade integer not null check (quantidade > 0),
+  preco_unitario numeric(10,2) not null check (preco_unitario >= 0),
+  subtotal numeric(10,2) not null check (subtotal >= 0),
+  criado_em timestamptz not null default now()
+);
+
+create index if not exists idx_solicitacoes_status_criado
+  on public.solicitacoes_pedido(status, criado_em desc);
+create index if not exists idx_itens_solicitacao
+  on public.itens_solicitacao_pedido(solicitacao_id);
+
+alter table public.mesas enable row level security;
+alter table public.solicitacoes_pedido enable row level security;
+alter table public.itens_solicitacao_pedido enable row level security;
+
+drop policy if exists mesas_staff_read on public.mesas;
+create policy mesas_staff_read on public.mesas
+  for select to authenticated using (public.usuario_ativo());
+drop policy if exists mesas_admin_all on public.mesas;
+create policy mesas_admin_all on public.mesas
+  for all to authenticated
+  using (public.eh_administrador())
+  with check (public.eh_administrador());
+drop policy if exists solicitacoes_staff_read on public.solicitacoes_pedido;
+create policy solicitacoes_staff_read on public.solicitacoes_pedido
+  for select to authenticated using (public.usuario_ativo());
+drop policy if exists itens_solicitacao_staff_read on public.itens_solicitacao_pedido;
+create policy itens_solicitacao_staff_read on public.itens_solicitacao_pedido
+  for select to authenticated using (public.usuario_ativo());
+
+revoke all on public.mesas, public.solicitacoes_pedido,
+  public.itens_solicitacao_pedido from anon, authenticated;
+grant select on public.mesas, public.solicitacoes_pedido,
+  public.itens_solicitacao_pedido to authenticated;
+grant insert, update, delete on public.mesas to authenticated;
+
+-- Retorna somente os dados públicos necessários para montar o cardápio.
+create or replace function public.cardapio_publico_por_qr(p_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_mesa public.mesas%rowtype;
+  v_resultado jsonb;
+begin
+  select * into v_mesa
+  from public.mesas
+  where token_publico = p_token and ativa = true;
+
+  if not found then
+    raise exception 'QR Code inválido ou mesa desativada';
+  end if;
+
+  select jsonb_build_object(
+    'mesa', v_mesa.numero,
+    'categorias', coalesce((
+      select jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome) order by c.nome)
+      from public.categorias c
+      where c.ativo = true
+    ), '[]'::jsonb),
+    'produtos', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', p.id,
+        'categoria_id', p.categoria_id,
+        'nome', p.nome,
+        'descricao', p.descricao,
+        'preco', p.preco
+      ) order by c.nome nulls last, p.nome)
+      from public.produtos p
+      left join public.categorias c on c.id = p.categoria_id and c.ativo = true
+      where p.ativo = true and p.disponivel = true
+    ), '[]'::jsonb)
+  ) into v_resultado;
+
+  return v_resultado;
+end;
+$$;
+
+-- Recebe pedido anônimo. Os preços e nomes são sempre obtidos do banco.
+create or replace function public.enviar_solicitacao_qr(
+  p_token_mesa uuid,
+  p_nome_cliente text,
+  p_observacao text,
+  p_itens jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_mesa public.mesas%rowtype;
+  v_solicitacao uuid;
+  v_token_status uuid;
+  v_item jsonb;
+  v_produto public.produtos%rowtype;
+  v_quantidade integer;
+  v_subtotal numeric(10,2);
+  v_total numeric(10,2) := 0;
+  v_count integer;
+  v_distinct integer;
+begin
+  select * into v_mesa
+  from public.mesas
+  where token_publico = p_token_mesa and ativa = true;
+  if not found then raise exception 'Mesa inválida ou desativada'; end if;
+
+  if jsonb_typeof(p_itens) is distinct from 'array' then
+    raise exception 'Lista de produtos inválida';
+  end if;
+  v_count := jsonb_array_length(p_itens);
+  if v_count < 1 or v_count > 30 then
+    raise exception 'O pedido deve ter entre 1 e 30 produtos diferentes';
+  end if;
+  select count(distinct x.produto_id) into v_distinct
+  from (
+    select (value->>'produto_id')::uuid as produto_id
+    from jsonb_array_elements(p_itens)
+  ) x;
+  if v_distinct <> v_count then
+    raise exception 'Há produtos repetidos na solicitação';
+  end if;
+  if length(coalesce(p_nome_cliente,'')) > 80 then
+    raise exception 'Nome muito longo';
+  end if;
+  if length(coalesce(p_observacao,'')) > 500 then
+    raise exception 'Observação muito longa';
+  end if;
+
+  insert into public.solicitacoes_pedido(mesa_id, nome_cliente, observacao)
+  values (v_mesa.id, nullif(trim(p_nome_cliente), ''), nullif(trim(p_observacao), ''))
+  returning id, token_acompanhamento into v_solicitacao, v_token_status;
+
+  for v_item in select value from jsonb_array_elements(p_itens) loop
+    begin
+      v_quantidade := (v_item->>'quantidade')::integer;
+    exception when others then
+      raise exception 'Quantidade inválida';
+    end;
+    if v_quantidade < 1 or v_quantidade > 50 then
+      raise exception 'A quantidade por produto deve ficar entre 1 e 50';
+    end if;
+
+    begin
+      select * into v_produto
+      from public.produtos
+      where id = (v_item->>'produto_id')::uuid
+        and ativo = true and disponivel = true
+      for share;
+    exception when invalid_text_representation then
+      raise exception 'Produto inválido';
+    end;
+    if not found then raise exception 'Um dos produtos não está disponível'; end if;
+
+    v_subtotal := round(v_produto.preco * v_quantidade, 2);
+    v_total := v_total + v_subtotal;
+    insert into public.itens_solicitacao_pedido(
+      solicitacao_id, produto_id, nome_produto, quantidade, preco_unitario, subtotal
+    ) values (
+      v_solicitacao, v_produto.id, v_produto.nome,
+      v_quantidade, v_produto.preco, v_subtotal
+    );
+  end loop;
+
+  update public.solicitacoes_pedido
+  set subtotal = v_total, total = v_total
+  where id = v_solicitacao;
+
+  return jsonb_build_object(
+    'solicitacao_id', v_solicitacao,
+    'token_acompanhamento', v_token_status,
+    'status', 'aguardando_confirmacao'
+  );
+end;
+$$;
+
+-- O cliente recebe somente o status; não consegue consultar itens ou outros pedidos.
+create or replace function public.consultar_status_solicitacao_qr(
+  p_solicitacao_id uuid,
+  p_token_acompanhamento uuid
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare v_status text;
+begin
+  select status into v_status
+  from public.solicitacoes_pedido
+  where id = p_solicitacao_id
+    and token_acompanhamento = p_token_acompanhamento;
+  if not found then raise exception 'Solicitação não encontrada'; end if;
+  return v_status;
+end;
+$$;
+
+-- Confirmação cria o pedido normal dentro da mesma transação.
+create or replace function public.confirmar_solicitacao_qr(p_solicitacao_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_usuario uuid := auth.uid();
+  v_solicitacao public.solicitacoes_pedido%rowtype;
+  v_mesa public.mesas%rowtype;
+  v_item record;
+  v_produto public.produtos%rowtype;
+  v_pedido uuid;
+begin
+  if v_usuario is null or not public.usuario_ativo() then
+    raise exception 'Usuário não autorizado';
+  end if;
+
+  select * into v_solicitacao
+  from public.solicitacoes_pedido
+  where id = p_solicitacao_id
+  for update;
+  if not found then raise exception 'Solicitação não encontrada'; end if;
+  if v_solicitacao.status <> 'aguardando_confirmacao' then
+    raise exception 'Esta solicitação já foi decidida';
+  end if;
+
+  select * into v_mesa from public.mesas where id = v_solicitacao.mesa_id;
+  if not found or not v_mesa.ativa then raise exception 'A mesa está desativada'; end if;
+
+  for v_item in
+    select * from public.itens_solicitacao_pedido
+    where solicitacao_id = v_solicitacao.id
+  loop
+    select * into v_produto from public.produtos
+    where id = v_item.produto_id and ativo = true and disponivel = true
+    for share;
+    if not found then
+      raise exception 'O produto "%" não está mais disponível. Revise a solicitação.', v_item.nome_produto;
+    end if;
+    if v_produto.preco <> v_item.preco_unitario then
+      raise exception 'O preço de "%" mudou. Revise a solicitação antes de confirmar.', v_item.nome_produto;
+    end if;
+  end loop;
+
+  insert into public.pedidos(usuario_id, nome_cliente, numero_mesa, observacao, subtotal, total)
+  values (
+    v_usuario, v_solicitacao.nome_cliente, v_mesa.numero,
+    v_solicitacao.observacao, v_solicitacao.subtotal, v_solicitacao.total
+  ) returning id into v_pedido;
+
+  insert into public.itens_pedido(
+    pedido_id, produto_id, nome_produto, quantidade, preco_unitario, subtotal
+  )
+  select v_pedido, produto_id, nome_produto, quantidade, preco_unitario, subtotal
+  from public.itens_solicitacao_pedido
+  where solicitacao_id = v_solicitacao.id;
+
+  insert into public.historico_pedidos(pedido_id, usuario_id, status_novo, motivo)
+  values (v_pedido, v_usuario, 'recebido', 'Pedido confirmado a partir de solicitação por QR Code');
+
+  update public.solicitacoes_pedido
+  set status = 'confirmado', pedido_id = v_pedido,
+      decidido_por = v_usuario, decidido_em = now(), atualizado_em = now()
+  where id = v_solicitacao.id;
+
+  return v_pedido;
+end;
+$$;
+
+create or replace function public.recusar_solicitacao_qr(
+  p_solicitacao_id uuid,
+  p_motivo text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare v_usuario uuid := auth.uid();
+begin
+  if v_usuario is null or not public.usuario_ativo() then
+    raise exception 'Usuário não autorizado';
+  end if;
+  update public.solicitacoes_pedido
+  set status = 'recusado',
+      motivo_recusa = left(nullif(trim(p_motivo), ''), 200),
+      decidido_por = v_usuario, decidido_em = now(), atualizado_em = now()
+  where id = p_solicitacao_id and status = 'aguardando_confirmacao';
+  if not found then raise exception 'Solicitação não encontrada ou já decidida'; end if;
+end;
+$$;
+
+revoke all on function public.cardapio_publico_por_qr(uuid) from public;
+revoke all on function public.enviar_solicitacao_qr(uuid,text,text,jsonb) from public;
+revoke all on function public.consultar_status_solicitacao_qr(uuid,uuid) from public;
+revoke all on function public.confirmar_solicitacao_qr(uuid) from public;
+revoke all on function public.recusar_solicitacao_qr(uuid,text) from public;
+grant execute on function public.cardapio_publico_por_qr(uuid) to anon, authenticated;
+grant execute on function public.enviar_solicitacao_qr(uuid,text,text,jsonb) to anon, authenticated;
+grant execute on function public.consultar_status_solicitacao_qr(uuid,uuid) to anon, authenticated;
+grant execute on function public.confirmar_solicitacao_qr(uuid) to authenticated;
+grant execute on function public.recusar_solicitacao_qr(uuid,text) to authenticated;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.solicitacoes_pedido;
+exception when duplicate_object then null;
+when undefined_object then null;
+end;
+$$;

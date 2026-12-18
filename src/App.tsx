@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
 import {
   Home,
@@ -13,7 +13,12 @@ import {
   Users,
   Pencil,
   X,
-  ChevronRight
+  ChevronRight,
+  QrCode,
+  Bell,
+  Check,
+  Ban,
+  Copy
 } from 'lucide-react';
 import { supabase, configured } from './lib/supabase';
 import { brl, date } from './lib/utils';
@@ -79,6 +84,227 @@ function Login() {
   );
 }
 
+
+function TablesPage() {
+  const [tables, setTables] = useState<any[]>([]);
+  const [number, setNumber] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function load() {
+    const { data, error } = await supabase.from('mesas').select('*').order('numero');
+    if (error) setError(error.message);
+    else setTables(data || []);
+  }
+
+  useEffect(() => { load(); }, []);
+
+  async function addTable(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = number.trim();
+    if (!clean) return;
+    setBusy(true); setError('');
+    const { error } = await supabase.from('mesas').insert({ numero: clean });
+    setBusy(false);
+    if (error) setError(error.code === '23505' ? 'Já existe uma mesa com esse número.' : error.message);
+    else { setNumber(''); load(); }
+  }
+
+  async function toggle(table: any) {
+    const { error } = await supabase.from('mesas').update({ ativa: !table.ativa, atualizado_em: new Date().toISOString() }).eq('id', table.id);
+    if (error) setError(error.message); else load();
+  }
+
+  function qrUrl(table: any) {
+    return `${window.location.origin}/mesa/${table.token_publico}`;
+  }
+
+  async function copyLink(table: any) {
+    try { await navigator.clipboard.writeText(qrUrl(table)); alert('Link da mesa copiado.'); }
+    catch { alert('Não foi possível copiar automaticamente. Link: ' + qrUrl(table)); }
+  }
+
+  return (
+    <div className="page">
+      <div className="heading"><div><small>CONFIGURAÇÕES</small><h1>Mesas e QR Codes</h1><p>Crie uma mesa e imprima seu QR Code para os clientes fazerem pedidos.</p></div><button className="secondary" onClick={load}><RefreshCw size={16}/> Atualizar</button></div>
+      <section className="panel">
+        <h2>Adicionar mesa</h2>
+        <form className="table-add" onSubmit={addTable}>
+          <input value={number} onChange={e => setNumber(e.target.value)} placeholder="Número ou identificação da mesa" maxLength={30} required />
+          <button className="primary" disabled={busy}><Plus size={16}/>{busy ? 'Adicionando...' : 'Adicionar mesa'}</button>
+        </form>
+        {error && <p className="error">{error}</p>}
+      </section>
+      <section className="panel">
+        <div className="section-title"><h2>Mesas cadastradas</h2><span>{tables.length} mesa(s)</span></div>
+        {!tables.length ? <div className="empty">Nenhuma mesa cadastrada ainda.</div> : <div className="qr-grid">
+          {tables.map(table => <article className={`qr-card ${!table.ativa ? 'inactive' : ''}`} key={table.id}>
+            <div className="qr-card-head"><div><b>Mesa {table.numero}</b><small>{table.ativa ? 'Ativa' : 'Desativada'}</small></div><span className={`status ${table.ativa ? 'ok' : 'off'}`}>{table.ativa ? 'Ativa' : 'Inativa'}</span></div>
+            <img className="qr-image" alt={`QR Code da mesa ${table.numero}`} src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(qrUrl(table))}`} />
+            <small className="qr-help">Escaneie para abrir o cardápio da mesa.</small>
+            <div className="qr-actions"><button className="secondary" onClick={() => copyLink(table)}><Copy size={14}/> Copiar link</button><button className="secondary" onClick={() => window.print()}><QrCode size={14}/> Imprimir</button><button className={table.ativa ? 'danger' : 'primary'} onClick={() => toggle(table)}>{table.ativa ? 'Desativar' : 'Ativar'}</button></div>
+          </article>)}
+        </div>}
+      </section>
+    </div>
+  );
+}
+
+function CustomerMenu() {
+  const token = window.location.pathname.split('/').filter(Boolean)[1];
+  const [menu, setMenu] = useState<any>(null);
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [request, setRequest] = useState<{id:string; token:string; status:string} | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    supabase.rpc('cardapio_publico_por_qr', { p_token: token }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) setError('Este QR Code é inválido ou esta mesa está desativada. Chame um atendente.');
+      else setMenu(data);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [token]);
+
+  useEffect(() => {
+    if (!request || request.status !== 'aguardando_confirmacao') return;
+    let active = true;
+    const check = async () => {
+      const { data } = await supabase.rpc('consultar_status_solicitacao_qr', { p_solicitacao_id: request.id, p_token_acompanhamento: request.token });
+      if (active && data) setRequest(old => old ? {...old, status: data} : old);
+    };
+    check();
+    const id = window.setInterval(check, 3000);
+    return () => { active = false; window.clearInterval(id); };
+  }, [request?.id, request?.token, request?.status]);
+
+  const products = menu?.produtos || [];
+  const categories = menu?.categorias || [];
+  const groups = [
+    ...categories.map((category:any) => ({ id:category.id, name:category.nome, products:products.filter((product:any) => product.categoria_id === category.id) })).filter((group:any) => group.products.length),
+    { id:'sem-categoria', name:'Outros produtos', products:products.filter((product:any) => !categories.some((category:any) => category.id === product.categoria_id)) }
+  ].filter((group:any) => group.products.length);
+  const count = Object.values(cart).reduce((a,b) => a+b, 0);
+  const total = products.reduce((sum:number, product:any) => sum + Number(product.preco) * (cart[product.id] || 0), 0);
+  function change(id:string, delta:number) { setCart(old => { const n = (old[id] || 0) + delta; const next = {...old}; if (n <= 0) delete next[id]; else next[id] = n; return next; }); }
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    const items = Object.entries(cart).map(([produto_id, quantidade]) => ({produto_id, quantidade}));
+    if (!items.length) return;
+    if (!name.trim()) { setError('Informe seu nome para enviar o pedido.'); return; }
+    setSending(true); setError('');
+    const { data, error } = await supabase.rpc('enviar_solicitacao_qr', { p_token_mesa: token, p_nome_cliente: name.trim(), p_observacao: note.trim() || null, p_itens: items });
+    setSending(false);
+    if (error) setError(error.message.includes('disponível') ? 'Um produto não está mais disponível. Atualize o cardápio e tente novamente.' : 'Não foi possível enviar o pedido. Tente novamente ou chame um atendente.');
+    else setRequest({id:data.solicitacao_id, token:data.token_acompanhamento, status:data.status});
+  }
+
+  if (loading) return <div className="customer-page"><div className="customer-card">Carregando cardápio...</div></div>;
+  if (request?.status === 'confirmado') return <div className="customer-page"><div className="customer-card customer-result"><div className="customer-check"><Check size={34}/></div><h1>O pedido foi feito!</h1><p>Seu pedido foi confirmado. Obrigado!</p></div></div>;
+  if (request?.status === 'recusado') return <div className="customer-page"><div className="customer-card customer-result"><h1>Não foi possível confirmar</h1><p>Por favor, chame um atendente para ajudar com seu pedido.</p></div></div>;
+  if (request?.status === 'aguardando_confirmacao') return <div className="customer-page"><div className="customer-card customer-result"><div className="waiting-dot"/><h1>Aguardando confirmação</h1><p>Seu pedido foi enviado. Aguarde um atendente confirmar.</p></div></div>;
+  if (error && !menu) return <div className="customer-page"><div className="customer-card"><h1>Cardápio indisponível</h1><p>{error}</p></div></div>;
+
+  return <div className="customer-page"><div className="customer-wrap">
+    <div className="customer-header"><div className="customer-logo"><Utensils size={22}/></div><div><h1>Cardápio</h1><p>Comanda Manager · Mesa {menu?.mesa}</p></div></div>
+    <div className="customer-intro"><h2>Faça seu pedido</h2><p>Escolha os produtos e envie para confirmação.</p></div>
+    {error && <p className="error">{error}</p>}
+    {products.length === 0 ? <div className="customer-card">Nenhum produto disponível no momento.</div> : groups.map((group:any) => <section className="customer-category" key={group.id}><h2>{group.name}</h2>{group.products.map((product:any) => <article className="customer-product" key={product.id}><div><b>{product.nome}</b>{product.descricao && <p>{product.descricao}</p>}<strong>{brl(Number(product.preco))}</strong></div><div className="quantity-control"><button onClick={() => change(product.id,-1)} disabled={!cart[product.id]}><Minus size={15}/></button><b>{cart[product.id] || 0}</b><button onClick={() => change(product.id,1)}><Plus size={15}/></button></div></article>)}</section>)}
+    {count > 0 && <form className="customer-card customer-form" onSubmit={send}><h2>Seu pedido</h2><label>Nome do cliente *<input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder="Digite seu nome" required /></label><label>Observação (opcional)<textarea value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="Alguma observação para a cozinha?" rows={3}/></label><div className="customer-total"><span>{count} item(ns)</span><b>{brl(total)}</b></div><button className="primary wide" disabled={sending}>{sending ? 'Enviando...' : 'Enviar pedido'}</button></form>}
+    <p className="customer-foot">Precisa de ajuda? Chame um atendente.</p>
+  </div></div>;
+}
+
+function SolicitationInbox() {
+  const [items, setItems] = useState<any[]>([]);
+  const [open, setOpen] = useState(false);
+  const [busyId, setBusyId] = useState('');
+  const [message, setMessage] = useState('');
+  const [soundEnabled, setSoundEnabled] = useState(true);
+
+  const audioContextRef = useRef<AudioContext | null>(null);
+
+  function playBell() {
+    try {
+      const AudioContextClass = window.AudioContext;
+      if (!AudioContextClass) return;
+      if (!audioContextRef.current) audioContextRef.current = new AudioContextClass();
+      const audio = audioContextRef.current;
+      void audio.resume().then(() => {
+        const now = audio.currentTime;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(880, now);
+        oscillator.frequency.setValueAtTime(1174.66, now + 0.2);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.16, now + 0.025);
+        gain.gain.setValueAtTime(0.13, now + 0.2);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+        oscillator.connect(gain);
+        gain.connect(audio.destination);
+        oscillator.start(now);
+        oscillator.stop(now + 0.55);
+      });
+    } catch (error) {
+      console.warn('Não foi possível reproduzir o aviso sonoro.', error);
+    }
+  }
+
+  async function load() {
+    const { data, error } = await supabase.from('solicitacoes_pedido').select('*, mesas(numero), itens_solicitacao_pedido(*)').eq('status','aguardando_confirmacao').order('criado_em',{ascending:false});
+    if (!error) setItems(data || []);
+  }
+  useEffect(() => {
+    load();
+    const channel = supabase
+      .channel('solicitacoes-qr-staff')
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'solicitacoes_pedido'},() => {
+        if (soundEnabled) playBell();
+        load();
+      })
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'solicitacoes_pedido'},() => load())
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [soundEnabled]);
+  async function decide(item:any, accept:boolean) {
+    setBusyId(item.id); setMessage('');
+    const { error } = accept
+      ? await supabase.rpc('confirmar_solicitacao_qr',{p_solicitacao_id:item.id})
+      : await supabase.rpc('recusar_solicitacao_qr',{p_solicitacao_id:item.id,p_motivo:null});
+    setBusyId('');
+    if (error) setMessage(error.message.includes('preço') || error.message.includes('disponível') ? error.message : 'Não foi possível atualizar a solicitação: ' + error.message);
+    else load();
+  }
+  return <div className="inbox-wrap"><button className="ghost inbox-button" onClick={() => setOpen(!open)} title="Solicitações por QR Code"><Bell size={18}/>{items.length > 0 && <span className="inbox-count">{items.length}</span>}</button>{open && <div className="inbox-popover"><div className="section-title"><b>Pedidos por QR Code</b><button className="ghost dark-ghost" onClick={() => setOpen(false)}><X size={17}/></button></div><div className="sound-controls">
+  <button
+    className="sound-button"
+    onClick={() => {
+      const next = !soundEnabled;
+      setSoundEnabled(next);
+      if (next) playBell();
+    }}
+  >
+    {soundEnabled ? '🔔 Som ativado' : 'Ativar som'}
+  </button>
+
+  <button
+    className="sound-button sound-test"
+    onClick={playBell}
+    title="Testar som"
+  >
+    <span>♪</span> Testar sino
+  </button>
+</div>{message && <p className="error">{message}</p>}{items.length === 0 ? <div className="empty">Nenhuma solicitação aguardando.</div> : items.map(item => <div className="request-card" key={item.id}><div className="request-title"><b>Mesa {item.mesas?.numero || '—'}</b><small>{new Date(item.criado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small></div>{item.nome_cliente && <p>Cliente: {item.nome_cliente}</p>}<ul>{(item.itens_solicitacao_pedido || []).map((it:any) => <li key={it.id}>{it.quantidade}x {it.nome_produto} — {brl(Number(it.subtotal))}</li>)}</ul>{item.observacao && <p><b>Obs.:</b> {item.observacao}</p>}<div className="request-total">Total: {brl(Number(item.total))}</div><div className="request-actions"><button className="primary" disabled={!!busyId} onClick={() => decide(item,true)}><Check size={14}/> Confirmar</button><button className="danger" disabled={!!busyId} onClick={() => decide(item,false)}><Ban size={14}/> Recusar</button></div></div>)}</div>}</div>;
+}
+
 function AppShell({
   profile,
   children
@@ -101,7 +327,8 @@ function AppShell({
       ? [
           ['/produtos', 'Produtos', Utensils],
           ['/relatorios', 'Relatórios', BarChart3],
-          ['/usuarios', 'Usuários', Users]
+          ['/usuarios', 'Usuários', Users],
+          ['/mesas', 'Mesas/QR', QrCode]
         ]
       : [])
   ] as any[];
@@ -115,6 +342,7 @@ function AppShell({
 
         <div className="user">
           {profile.nome} · {profile.papel}
+          <SolicitationInbox />
           <button className="ghost" onClick={logout} title="Sair">
             <LogOut size={17} />
           </button>
@@ -2841,6 +3069,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
+      <Route path="/mesa/:token" element={<CustomerMenu />} />
 
       <Route
         path="/login"
@@ -2878,6 +3107,15 @@ export default function App() {
                   element={
                     <Guard profile={profile} admin>
                       <Reports />
+                    </Guard>
+                  }
+                />
+
+                <Route
+                  path="/mesas"
+                  element={
+                    <Guard profile={profile} admin>
+                      <TablesPage />
                     </Guard>
                   }
                 />

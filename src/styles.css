@@ -704,7 +704,42 @@ textarea {
   color: #b91c1c;
   font-size: 12px;
 }
+.sound-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
 
+.sound-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 13px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.sound-button:hover {
+  background: #334155;
+  border-color: #64748b;
+}
+
+.sound-test {
+  background: transparent;
+  color: #cbd5e1;
+}
+
+.sound-test:hover {
+  background: #1e293b;
+  color: #ffffff;
+}
 @media (max-width: 700px) {
   main {
     padding: 16px 12px 100px;
@@ -780,3 +815,67 @@ textarea {
     justify-content: space-between;
   }
 }
+/* Recursos de mesas e pedidos por QR Code */
+.table-add { display:flex; gap:10px; }
+.table-add input { flex:1; min-width:0; }
+.section-title { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.section-title h2 { margin-bottom:0; }
+.section-title span { color:#78716c; font-size:12px; }
+.qr-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(245px,1fr)); gap:14px; margin-top:14px; }
+.qr-card { background:#fff; border:1px solid #e7e5e4; border-radius:13px; padding:14px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+.qr-card.inactive { opacity:.65; }
+.qr-card-head { width:100%; display:flex; align-items:center; justify-content:space-between; text-align:left; }
+.qr-card-head > div { display:flex; flex-direction:column; gap:4px; }
+.qr-card-head small,.qr-help { color:#78716c; font-size:11px; }
+.status { font-size:10px; font-weight:700; padding:4px 7px; border-radius:20px; }
+.status.ok { color:#166534; background:#dcfce7; }
+.status.off { color:#991b1b; background:#fee2e2; }
+.qr-image { width:190px; height:190px; object-fit:contain; margin:8px auto 2px; }
+.qr-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-top:12px; }
+.qr-actions button { font-size:10px; padding:8px; }
+.inbox-wrap { position:relative; }
+.inbox-button { position:relative; display:flex; align-items:center; color:#fff; padding:5px; }
+.inbox-count { position:absolute; top:-4px; right:-5px; min-width:16px; height:16px; padding:0 4px; display:grid; place-items:center; border-radius:20px; background:#ea580c; color:#fff; font-size:9px; font-weight:800; }
+.dark-ghost { color:#44403c; }
+.inbox-popover { position:absolute; right:-55px; top:38px; z-index:20; width:min(390px,calc(100vw - 24px)); max-height:75vh; overflow:auto; background:#fff; color:#292524; border:1px solid #e7e5e4; box-shadow:0 12px 35px #0002; border-radius:13px; padding:14px; }
+.request-card { border-top:1px solid #eee; padding:12px 0; font-size:12px; }
+.request-title { display:flex; justify-content:space-between; align-items:center; }
+.request-title small,.request-card p { color:#78716c; }
+.request-card p { margin:7px 0; overflow-wrap:anywhere; }
+.request-card ul { padding-left:18px; margin:7px 0; }
+.request-card li { margin:4px 0; }
+.request-total { font-weight:800; text-align:right; margin:8px 0; }
+.request-actions { display:flex; gap:8px; }
+.request-actions button { flex:1; }
+.customer-page { min-height:100vh; background:#f5f5f4; padding:20px 12px 40px; }
+.customer-wrap { max-width:620px; margin:0 auto; }
+.customer-header { display:flex; align-items:center; gap:12px; padding:12px 2px 20px; }
+.customer-logo { width:45px; height:45px; display:grid; place-items:center; background:#ea580c; color:#fff; border-radius:13px; }
+.customer-header h1 { font-size:20px; margin:0 0 3px; }
+.customer-header p,.customer-intro p { margin:0; color:#78716c; font-size:12px; }
+.customer-intro { margin:5px 0 14px; }
+.customer-intro h2 { margin:0 0 5px; font-size:19px; }
+.customer-product { display:flex; align-items:center; justify-content:space-between; gap:12px; background:#fff; border:1px solid #e7e5e4; border-radius:12px; padding:14px; margin:9px 0; }
+.customer-product > div:first-child { min-width:0; }
+.customer-product b { font-size:13px; }
+.customer-product p { color:#78716c; font-size:11px; margin:5px 0; }
+.customer-product strong { display:block; color:#ea580c; font-size:13px; margin-top:7px; }
+.quantity-control { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+.quantity-control button { width:30px; height:30px; display:grid; place-items:center; border:1px solid #e7e5e4; background:#fafaf9; border-radius:8px; }
+.customer-card { background:#fff; border:1px solid #e7e5e4; border-radius:14px; padding:17px; margin-top:15px; }
+.customer-form h2 { font-size:16px; margin:0 0 12px; }
+.customer-form label { display:block; font-size:12px; font-weight:600; margin:12px 0; }
+.customer-form input,.customer-form textarea { width:100%; margin-top:6px; }
+.customer-total { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-top:1px solid #eee; margin-top:12px; }
+.customer-total b { font-size:20px; color:#ea580c; }
+.customer-foot { text-align:center; color:#78716c; font-size:11px; margin:20px 0; }
+.customer-result { max-width:440px; margin:12vh auto 0; text-align:center; padding:35px 22px; }
+.customer-result h1 { font-size:22px; }
+.customer-result p { color:#78716c; font-size:13px; line-height:1.6; }
+.customer-check { width:65px; height:65px; border-radius:50%; display:grid; place-items:center; margin:0 auto 15px; color:#166534; background:#dcfce7; }
+.waiting-dot { width:18px; height:18px; border:3px solid #fed7aa; border-top-color:#ea580c; border-radius:50%; margin:0 auto 16px; animation:qr-spin .8s linear infinite; }
+@keyframes qr-spin { to { transform:rotate(360deg); } }
+@media (max-width:700px) { .table-add { flex-direction:column; } .inbox-popover { right:-42px; } .qr-actions button { flex:1; } }
+@media print { header,.bottom,.heading,.table-add,.qr-actions,.panel h2,.panel:first-of-type { display:none !important; } body { background:#fff; } main { padding:0 !important; } .qr-grid { grid-template-columns:repeat(2,1fr); } .qr-card { break-inside:avoid; } }
+.customer-category { margin-top:18px; }
+.customer-category h2 { font-size:15px; margin:0 0 8px; padding-bottom:8px; border-bottom:1px solid #e7e5e4; }

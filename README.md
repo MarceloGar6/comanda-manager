@@ -9,7 +9,7 @@ Node.js 20+ e conta Supabase.
 ## Configuração
 
 1. Crie um projeto em [Supabase](https://supabase.com/).
-2. No SQL Editor, execute `supabase/migrations/001_initial_schema.sql`.
+2. No SQL Editor, execute `supabase/migrations/001_initial_schema.sql` (inclui o recurso de pedidos por QR Code).
 3. Copie `.env.example` para `.env` e preencha a URL e a chave publicável do Supabase.
 4. No Supabase, abra Authentication > Users > Add user e crie o primeiro usuário.
 5. Copie o UUID do usuário e execute no SQL Editor:
@@ -45,6 +45,17 @@ Node.js 20+ e conta Supabase.
 
 Nunca coloque a chave `service_role` no frontend. O sistema usa RLS e funções RPC para criação de pedido, alteração de status e pagamento. A Edge Function de gerenciamento de usuários utiliza permissões administrativas e permite operações apenas para administradores ativos. Crie funcionários pelo próprio sistema; o trigger cria perfil padrão de funcionário.
 
+## Pedidos por QR Code
+
+- O administrador cadastra e ativa/desativa mesas em **Mesas/QR**.
+- Cada mesa possui um QR Code próprio, que abre `/mesa/TOKEN` sem exigir login do cliente.
+- O cliente consulta os produtos ativos e disponíveis, monta o carrinho e envia uma solicitação.
+- Os funcionários recebem a solicitação em tempo real pelo ícone de notificações no topo do sistema.
+- Ao confirmar, o sistema cria o pedido normal e ele passa a aparecer na tela de Pedidos. Ao recusar, a solicitação não entra nos pedidos normais.
+- O cliente vê apenas a mensagem de espera e o resultado da confirmação.
+
+Para um banco já existente que ainda não recebeu as tabelas e funções de QR Code, execute uma única vez o arquivo `002_atualizacao_qr_code.sql` no SQL Editor. Em instalações novas, basta executar o `001_initial_schema.sql` completo.
+
 ## Escopo do MVP
 
-Login, dashboard, produtos/categorias, pedidos presenciais, acompanhamento, pagamentos manuais, gerenciamento de usuários e relatórios básicos. Exige internet; não inclui WhatsApp automático, delivery, estoque de ingredientes, emissão fiscal ou integração com maquininhas.
+Login, dashboard, produtos/categorias, pedidos presenciais, pedidos por QR Code, acompanhamento interno, pagamentos manuais, gerenciamento de usuários e relatórios básicos. Exige internet; não inclui WhatsApp automático, delivery, estoque de ingredientes, emissão fiscal ou integração com maquininhas.
