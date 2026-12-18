@@ -484,6 +484,32 @@ on public.itens_pedido
 for select to authenticated
 using(public.usuario_ativo());
 
+-- Permitir atualização dos pedidos por usuários ativos
+create policy pedido_update
+on public.pedidos
+for update to authenticated
+using(public.usuario_ativo())
+with check(public.usuario_ativo());
+
+-- Permitir inserção de itens em pedidos
+create policy item_insert
+on public.itens_pedido
+for insert to authenticated
+with check(public.usuario_ativo());
+
+-- Permitir atualização dos itens dos pedidos
+create policy item_update
+on public.itens_pedido
+for update to authenticated
+using(public.usuario_ativo())
+with check(public.usuario_ativo());
+
+-- Permitir exclusão de itens dos pedidos
+create policy item_delete
+on public.itens_pedido
+for delete to authenticated
+using(public.usuario_ativo());
+
 create policy forma_read
 on public.formas_pagamento
 for select to authenticated
@@ -518,6 +544,13 @@ grant select on public.perfis,
   public.formas_pagamento,
   public.pagamentos,
   public.historico_pedidos
+to authenticated;
+
+-- Permissões necessárias para edição de pedidos
+grant update on public.pedidos to authenticated;
+
+grant insert, update, delete
+on public.itens_pedido
 to authenticated;
 
 grant insert,update on public.categorias,
