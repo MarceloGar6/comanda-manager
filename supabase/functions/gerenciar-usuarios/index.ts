@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,10 +49,19 @@ Deno.serve(async (req) => {
       .from("perfis")
       .select("papel, ativo")
       .eq("id", userData.user.id)
-      .single();
+      .maybeSingle();
+
+    if (perfilError) {
+      console.error("Falha ao consultar o perfil do solicitante:", {
+        code: perfilError.code,
+        message: perfilError.message,
+        details: perfilError.details,
+        hint: perfilError.hint,
+      });
+      return json({ error: "Não foi possível verificar as permissões." }, 500);
+    }
 
     if (
-      perfilError ||
       !perfil ||
       perfil.papel !== "administrador" ||
       perfil.ativo !== true
@@ -200,12 +209,7 @@ Deno.serve(async (req) => {
     }
     return json({ error: "Ação desconhecida." }, 400);
   } catch (error) {
-  console.error("ERRO NA EDGE FUNCTION:", error);
-  console.error("MENSAGEM:", error instanceof Error ? error.message : String(error));
-
-  return json({
-    error: error instanceof Error ? error.message : String(error),
-    detalhes: error instanceof Error ? error.stack : null
-  }, 500);
-}
+    console.error("ERRO NA EDGE FUNCTION:", error);
+    return json({ error: "Erro interno da função." }, 500);
+  }
 });

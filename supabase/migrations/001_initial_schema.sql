@@ -530,6 +530,8 @@ grant delete on public.produtos to authenticated;
 
 grant update on public.perfis to authenticated;
 
+grant select, update on public.perfis to service_role;
+
 do $$
 begin
   alter publication supabase_realtime add table public.pedidos;
